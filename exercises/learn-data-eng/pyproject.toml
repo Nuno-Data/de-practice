@@ -1,0 +1,28 @@
+[project]
+name = "learn-data-eng"
+version = "0.1.0"
+description = "Hands-on lessons: Python, NumPy, pandas and a first ETL pipeline"
+readme = "README.md"
+authors = [
+    { name = "Nuno_Data" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "duckdb>=2.0.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+learn-data-eng = "learn_data_eng:main"
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "pytest>=9.2.0",
+]

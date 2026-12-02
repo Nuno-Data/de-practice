@@ -4,6 +4,7 @@ Personal study notes and runnable examples. The notes were drafted with AI assis
 
 - `notes/`: one Markdown page per topic
 - `code/`: SQL, Python, Scala and Spark code from those pages
+- `exercises/learn-data-eng/`: NumPy, pandas and ETL lessons with tests to solve (joined from the separate `learn-data-eng` repository)
 
 ## Set up (PowerShell)
 
