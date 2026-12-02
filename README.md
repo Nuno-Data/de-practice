@@ -18,11 +18,12 @@ python -m pip install -r requirements.txt
 
 ```powershell
 python run_sql.py code/03_sql/03_joins.sql
+python run_duckdb.py code/11_data_warehousing/06_loading_strategies.duck.sql
 python code/05_python/12_pandas_essential/02_filter_derive_.py
 python -m pytest code/05_python
 python code/07_spark/08_joins_and_broadcast_joins.py
 scala-cli run code/06_scala/05_collections/s01_transform_and_summarize.sc
 ```
 
-SQL runs in SQLite, so some syntax differs in other databases. Spark needs Java and Scala needs Scala CLI.
+Plain `.sql` files run in SQLite and `.duck.sql` files run in DuckDB, so some syntax differs in other databases. Spark needs Java and Scala needs Scala CLI.
 Code in the notes that needs a cloud account or another service is for reference and is not in `code/`.
