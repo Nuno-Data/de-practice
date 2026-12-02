@@ -1,0 +1,27 @@
+# Data engineering practice
+
+Personal study notes and runnable examples. The notes were drafted with AI assistance (Claude) and are being worked through and revised.
+
+- `notes/`: one Markdown page per topic
+- `code/`: SQL, Python, Scala and Spark code from those pages
+
+## Set up (PowerShell)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+## Run
+
+```powershell
+python run_sql.py code/03_sql/03_joins.sql
+python code/05_python/12_pandas_essential/02_filter_derive_.py
+python -m pytest code/05_python
+python code/07_spark/08_joins_and_broadcast_joins.py
+scala-cli run code/06_scala/05_collections/s01_transform_and_summarize.sc
+```
+
+SQL runs in SQLite, so some syntax differs in other databases. Spark needs Java and Scala needs Scala CLI.
+Code in the notes that needs a cloud account or another service is for reference and is not in `code/`.

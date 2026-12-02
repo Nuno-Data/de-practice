@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.scala-build/
+.bsp/
+.metals/
+spark-warehouse/
+metastore_db/
+.env
+*.parquet

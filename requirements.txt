@@ -1,0 +1,7 @@
+pandas
+polars
+duckdb
+pyarrow
+pydantic
+pytest
+pyspark==4.3.0
