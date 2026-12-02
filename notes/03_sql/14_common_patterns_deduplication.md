@@ -16,6 +16,65 @@ Many data engineering problems use a small set of SQL patterns. Learn the **shap
 | Sessions | LAG and running SUM |
 | Pivot | Conditional aggregation |
 
+## Deep Dive
+
+**Patterns are questions in disguise**
+
+Interviewers rarely say gaps and islands. They ask for the longest login streak, periods of continuous employment, or machines that were down for more than an hour. The skill is recognizing the shape. Train yourself to translate a story into one of a few forms: pick a row per group, compare with a neighbor, find consecutive runs, accumulate, or fill what is missing.
+
+| Story contains | Shape |
+|---|---|
+| latest, first, most recent | One row per group |
+| compared with yesterday | Neighbor, with LAG |
+| consecutive, streak, continuous | Islands |
+| missing, gaps | LEAD difference or calendar |
+| so far, cumulative, balance | Running total |
+| visit, session, inactivity | Sessions |
+| overlapping periods | Merge intervals |
+
+**Deduplication: first define duplicate**
+
+Are two rows duplicates because all columns are equal, because they share a business key, or because they describe the same real event with different IDs? Each needs a different solution. Exact copies can use DISTINCT. A shared key needs a rule for the survivor and a deterministic tie-breaker. The third is entity matching, which is uncertain and needs thresholds and review. Keep the rejected rows somewhere, so you can explain what was removed.
+
+**Why the islands trick works**
+
+Number the rows of one user by date: 1, 2, 3. If the dates are consecutive, date and number increase together, so their difference stays constant. When a day is skipped, the date jumps but the number does not, so the difference changes. That constant difference is a label for the run. Group by it and you have the islands. It is worth being able to explain this in one sentence, because interviewers ask why it works.
+
+Remove duplicate days first. Two logins on one day would increase the number but not the date, and would split a run that is really continuous.
+
+**The other general method: flag and sum**
+
+Mark each row that starts a new group with 1, others with 0, and take a running sum of the marks. The sum is a group number. This works for islands, sessions, status changes and merged intervals, because you can put any rule into the flag. If you remember only one technique, remember this one.
+
+**Sessions**
+
+A session starts when there is no previous event, or when the gap exceeds a limit. The usual 30 minutes is a convention, not a truth, so ask. In a batch job, a session that crosses midnight is cut if you process one day at a time. Read some hours before the day, and publish only sessions that can no longer change.
+
+**Merging overlapping intervals**
+
+Sort by start. A new group begins when the start is later than the largest end seen so far, not merely later than the previous row's end. A long interval can contain several short ones, and comparing only with the previous row fails in that case. Decide whether touching intervals count as one.
+
+**Running totals in production**
+
+Recomputing a running total over all history every day is simple and correct, but grows forever. Starting from yesterday's balance is fast, but one late transaction makes every later day wrong. A common compromise is to store monthly opening balances and recompute within the month, plus a controlled rebuild for older corrections.
+
+**Retention and cohorts**
+
+Assign each user a cohort, such as the month of their first purchase, compute the number of months since then for each activity, and count distinct users. Divide by the cohort size. Recent cohorts have not had time to reach later months, so their zeros mean not yet, not lost. Showing them as zero is a classic mistake.
+
+**Longest streak, with the duplicate day handled**
+
+```sql
+CREATE TABLE logins AS SELECT * FROM (VALUES (1, DATE '2026-01-01'), (1, DATE '2026-01-01'), (1, DATE '2026-01-02'), (1, DATE '2026-01-03'), (1, DATE '2026-01-05')) AS t(user_id, day);
+
+WITH days AS (SELECT DISTINCT user_id, day FROM logins),
+marked AS (SELECT *, CASE WHEN day - LAG(day) OVER (PARTITION BY user_id ORDER BY day) = 1 THEN 0 ELSE 1 END AS starts FROM days),
+grouped AS (SELECT *, SUM(starts) OVER (PARTITION BY user_id ORDER BY day ROWS UNBOUNDED PRECEDING) AS streak FROM marked)
+SELECT user_id, MIN(day) AS first_day, COUNT(*) AS days FROM grouped GROUP BY user_id, streak ORDER BY days DESC LIMIT 1;
+```
+
+**Result:** user 1 has a 3-day streak from January 1.
+
 ## AWS and GCP
 
 **Latest row in Redshift or BigQuery:**
@@ -168,6 +227,30 @@ Consecutive values keep the same difference from their row number.
 **3. How do you build sessions?**
 
 Flag large gaps with LAG, then calculate a running sum of the flags.
+
+## Interview Answers in Depth
+
+**Find users who logged in on at least three consecutive days.**
+
+**Strong answer:** I first reduce to distinct user and day. Then I flag a row when the previous day is not exactly one day earlier, take a running sum of the flags to number the streaks, group by user and streak, and keep counts of three or more. The row-number difference method also works, because date minus row number is constant within a run.
+
+**Follow-up: what if time zones matter?** I define the business day first, then derive the date in that zone.
+
+**Trap:** forgetting duplicate logins on one day.
+
+**Deduplicate a table that receives the same event several times.**
+
+**Strong answer:** I clarify what makes an event the same, ideally an event ID. I keep one row per ID with ROW_NUMBER, ordered by version or ingestion time plus a tie-breaker. If copies conflict, I do not choose silently: I apply an agreed rule or quarantine them. For pipelines I also enforce uniqueness on write, so duplicates do not return.
+
+**How would you sessionize clickstream data?**
+
+**Strong answer:** Per user, order by event time, flag a new session when the gap exceeds the agreed inactivity limit or there is no previous event, and take a running sum. I handle sessions that cross batch boundaries with a look-back, and late events by recomputing the affected users.
+
+**Merge overlapping bookings into continuous periods.**
+
+**Strong answer:** Order by start, keep the maximum end seen so far with a window over the preceding rows, and flag a new group when the current start is greater than that maximum. A running sum numbers the groups, then I take MIN of start and MAX of end. I ask whether periods that touch should merge.
+
+**Trap:** comparing only with the previous row's end.
 
 ## Links
 
