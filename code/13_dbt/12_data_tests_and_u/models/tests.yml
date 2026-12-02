@@ -1,0 +1,21 @@
+version: 2
+models:
+  - name: fct_orders
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [paid, cancelled]
+unit_tests:
+  - name: cancelled_orders_have_zero_total
+    model: fct_orders
+    given:
+      - input: ref('raw_orders')
+        rows:
+          - {id: 9, status: cancelled, total: 100}
+    expect:
+      rows:
+        - {id: 9, status: cancelled, net_total: 0}

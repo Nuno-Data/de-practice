@@ -1,0 +1,18 @@
+version: 2
+models:
+  - name: daily_sales
+    description: "{{ doc('daily_sales') }}"
+    config:
+      meta: {owner: sales-data}
+    columns:
+      - name: sales_date
+        description: Business date of the sale.
+      - name: revenue
+        description: Paid revenue in EUR.
+exposures:
+  - name: sales_dashboard
+    type: dashboard
+    maturity: high
+    owner: {name: Sales Analytics, email: sales-data@example.com}
+    depends_on:
+      - ref('daily_sales')

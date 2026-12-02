@@ -1,0 +1,7 @@
+snapshots:
+  - name: customer_history
+    relation: ref('customer_current')
+    config:
+      unique_key: id
+      strategy: timestamp
+      updated_at: updated_at

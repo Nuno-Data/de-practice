@@ -7,4 +7,10 @@ __pycache__/
 spark-warehouse/
 metastore_db/
 .env
+target/
+logs/
+dbt_packages/
+.user.yml
+*.duckdb
+*.duckdb.wal
 *.parquet
