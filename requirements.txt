@@ -5,3 +5,5 @@ pyarrow
 pydantic
 pytest
 pyspark==4.3.0
+deltalake
+pyiceberg[pyarrow,sql-sqlite]
