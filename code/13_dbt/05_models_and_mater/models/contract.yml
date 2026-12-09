@@ -1,0 +1,10 @@
+version: 2
+models:
+  - name: total_t
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: id
+        data_type: integer
+      - name: amount
+        data_type: integer

@@ -13,6 +13,13 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# See columns and filters disappear from the read
+df = spark.range(1000).selectExpr("id", "id * 2 AS a", "id * 3 AS b", "id * 4 AS c")
+q = df.where("a > 100").select("a").where("a < 110")
+optimized = q._jdf.queryExecution().optimizedPlan().toString()
+print(q.count(), "* 3" in optimized, "* 4" in optimized)
+# Output: 4 False False. The unused columns are never computed.
+
 # Inspect an optimized plan
 df = spark.range(100).select("id", (F.col("id") * 2).alias("unused")).where("id < 5").select("id")
 plan = df._jdf.queryExecution().optimizedPlan().toString()

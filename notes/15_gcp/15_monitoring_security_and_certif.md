@@ -29,6 +29,68 @@ Operate data systems with **metrics, logs, alerts, security and recovery**. Cert
 - The certification page checked for these notes described a two-hour exam with 40 to 50 questions
 - Confirm the current guide before registering
 
+## Deep Dive
+
+**Monitor the product, then the machines**
+
+Four signals for data: freshness, volume, quality, and cost. For services: latency, traffic, errors, saturation. Start with what users notice: "the sales table is complete by 07:00". Infrastructure metrics explain, they are not the goal.
+
+**SLI, SLO, SLA and error budget**
+
+SLI: measurement, such as the share of days complete by 07:00. SLO: target, 99 percent per quarter. SLA: a contract with consequences. Error budget: with 90 days and 99 percent, less than one day may fail. With 95 percent, 4.5 days. If the budget is used, changes slow down and reliability work comes first. Useful because it makes a discussion numerical.
+
+**Log-based metrics**
+
+Cloud Logging collects, a filter becomes a metric, and alerts follow. Structured JSON logs with run_id, dataset, rows, seconds. Cost of logs: ingestion per GB. A debug loop can produce 2 TB per day. Use exclusion filters and sinks, send audit logs to a separate protected project or bucket with retention lock.
+
+**Audit logs**
+
+Admin Activity logs are always on and free. Data Access logs mostly need to be enabled (BigQuery has them by default) and may be large. For "who read the salary table?" you need them before the event. Say that.
+
+**Alert quality**
+
+Each page is urgent, actionable, and has a runbook. Use multi-window burn rate for services: alert if the error budget burns quickly in one hour and is confirmed in five minutes. For batch: late or missing output. Ten false alarms a week destroy the team's attention.
+
+**Encryption**
+
+Always at rest by Google. Customer-managed keys (CMEK) add control, rotation and the possibility to revoke, plus risk: a disabled key makes the data unavailable, including for backups. Grant the service agent access to the key, in the same location. Customer-supplied or external keys for rare demands.
+
+**Secrets**
+
+Secret Manager with versions. Pin a version in production, rotate, audit access. Never as plain environment text in Terraform state.
+
+**Incident in five steps**
+
+Detect, assess the effect, mitigate (stop the spread, publish a notice, revert), fix, review without blame. For data incidents also: which reports were wrong, between which times, who used them.
+
+**The exam**
+
+Professional Data Engineer tests choices: given constraints (cost, latency, little operation, existing code), choose a service. Method: find the constraint words. "Minimal operational overhead" usually points to serverless. "Existing Spark code" to managed Spark. "Global consistency" to Spanner. "Milliseconds by key" to Bigtable. "Ad hoc SQL" to BigQuery. Eliminate answers that violate one constraint. Study with practice projects, and check the official guide because names and weights change.
+
+**In interviews**
+
+A certificate opens the door, a story opens the job. Prepare three: a failure you diagnosed, a cost you reduced, a design with trade-offs. With numbers.
+
+**Error budget in days**
+
+```python
+for slo in (0.99, 0.95):
+    print(slo, round(90 * (1 - slo), 1))
+```
+
+**Output:** 0.99 0.9, then 0.95 4.5 days of 90
+
+**Burn rate**
+
+```python
+def burn(error_share, slo):
+    return round(error_share / (1 - slo), 1)
+
+print(burn(0.02, 0.999), burn(0.0005, 0.999))
+```
+
+**Output:** 20.0 0.5. At 20 the monthly budget is gone in about 1.5 days. At 0.5 nothing urgent happens.
+
 ## AWS and GCP
 
 | Need | AWS | GCP |
@@ -95,6 +157,24 @@ Use audit logs, identities, resources, time and policy changes.
 **3. Does certification replace projects?**
 
 No. Projects show decisions, working code and recovery.
+
+## Interview Answers in Depth
+
+**How do you monitor a data platform on GCP?**
+
+**Strong answer:** SLOs for key data products on freshness and completeness, quality checks, structured logs with run IDs, metrics per stage, alerts with runbooks, a dashboard of cost and trends, audit logs in a separate project. Synthetic records test the whole path.
+
+**Follow-up: what would you page for?** User-visible lateness, data loss risk, security events. The rest is a ticket.
+
+**When would you use customer-managed keys?**
+
+**Strong answer:** If regulation or policy requires control and revocation. I plan rotation, access for service agents, location, monitoring, and the danger that losing the key loses the data.
+
+**Trap:** "CMEK is simply more secure".
+
+**A wrong table was published for six hours. What do you do?**
+
+**Strong answer:** Stop publication, restore the last correct version, inform users with times and effect, find cause, add a test before publishing, recompute downstream, review.
 
 ## Links
 

@@ -1,0 +1,12 @@
+version: 2
+models:
+  - name: sales
+    description: One row per paid order.
+    columns:
+      - name: net_revenue
+        description: "{{ doc('net_revenue') }}"
+exposures:
+  - name: board_report
+    type: dashboard
+    owner: {name: Finance, email: finance@example.com}
+    depends_on: [ref('sales')]

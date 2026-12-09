@@ -13,6 +13,15 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# Salting keeps the result and spreads the work
+facts = spark.createDataFrame([("hot", n) for n in range(90)] + [("cold", n) for n in range(10)], ["key", "v"])
+dims = spark.createDataFrame([("hot", "H"), ("cold", "C")], ["key", "name"])
+salted = facts.withColumn("salt", F.pmod(F.xxhash64("v"), F.lit(8)))
+spread = dims.withColumn("salt", F.explode(F.sequence(F.lit(0), F.lit(7))))
+print(facts.join(dims, "key").count(), salted.join(spread, ["key", "salt"]).count())
+print(salted.where("key = 'hot'").select("salt").distinct().count() > 1)
+# Output: 100 100, then True. The same rows result, and the hot key is spread over several groups.
+
 # Broadcast a dimension
 orders = spark.createDataFrame([(10, 1, 50), (11, 99, 20)], ["order_id", "customer_id", "total"])
 customers = spark.createDataFrame([(1, "Ana")], ["customer_id", "name"])

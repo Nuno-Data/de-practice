@@ -28,6 +28,75 @@ Boundaries vary by company. In a small team, one person may cover several roles.
 
 **Core skills:** SQL, Python, data modeling, distributed processing, cloud, orchestration, software engineering and communication.
 
+## Deep Dive
+
+**The job in one sentence**
+
+A data engineer makes data available, correct, timely, secure and affordable, so that other people can make decisions and build products with it. Tools come and go. Those five words do not. In an interview, if you can connect everything you did to one of them, you sound like an engineer instead of a tool user.
+
+**Why the role exists**
+
+Companies create data as a side effect of doing business. An order system is built to accept orders, not to explain why sales fell in March. Its data is spread over many applications, changes without notice, and uses different names for the same thing. Analysts and data scientists used to spend most of their time finding and cleaning data. Data engineering grew as a separate discipline because this work needs software engineering: version control, tests, automation, monitoring and design.
+
+**What a real week looks like**
+
+Some time goes to new pipelines and models. Much goes to understanding sources, talking with users, reviewing code, investigating why a number differs, fixing failures, reducing cost and changing existing pipelines. The glamorous part, designing a platform, is rare. The valuable part, making sure that yesterday's revenue is right, happens every day. Saying this honestly in an interview shows that you know the work.
+
+**The invisible skills**
+
+- Asking what decision the data will support
+- Agreeing on definitions: what exactly is an active customer?
+- Saying what will not be done, and why
+- Explaining a delay or a wrong number without hiding it
+- Writing things down so the next person does not need you
+
+Many projects fail because the wrong thing was built correctly. Ten minutes of questions are often worth a week of code.
+
+**How it differs from neighboring roles**
+
+| Role | Main question | Main output |
+|---|---|---|
+| Data engineer | Can we trust and reach the data? | Pipelines, platforms, datasets |
+| Analytics engineer | Does the data mean what people think? | Tested business models |
+| Data analyst | What happened and why? | Analysis, dashboards |
+| Data scientist | What will happen, what should we do? | Experiments, models |
+| ML engineer | Can the model run reliably? | Model services |
+| Software engineer | Does the product work for users? | Applications |
+| Platform engineer | Can teams work safely by themselves? | Infrastructure, tools |
+
+In a small company one person does several. The boundaries differ, so in an interview ask what the role covers: who models, who is on call, who owns the warehouse.
+
+**Levels of seniority**
+
+A junior engineer completes a well-defined pipeline with help. A mid-level engineer owns a pipeline from source to user, including its failures. A senior engineer chooses between designs, prevents problems for the whole team, and explains the trade-offs to non-engineers. The difference is not the number of tools. It is the size of the problem that you can be trusted with, and how unclear it may be at the start.
+
+**Quality is not one thing**
+
+Data can be complete but late, fresh but wrong, correct but unexplainable. For each dataset decide what matters most. A fraud system needs seconds and accepts some approximation. A legal report accepts a day and no approximation at all. Promising everything makes every pipeline expensive.
+
+**Cost is part of the design**
+
+A job that costs 40 euros per run and runs every hour costs about 350,000 euros per year. If the report is read once each morning, a daily run costs 14,600. Nobody made a mistake in code. Nobody asked how often the data is needed. An engineer who does this calculation before building is worth a lot.
+
+**Responsibility for people's data**
+
+Data engineers copy personal data from protected systems into places where many can read it. Collect what is needed, restrict access, mask, set retention, and make deletion possible. The question is not only whether we can move it, but whether we should.
+
+**What AI changes**
+
+Assistants write boilerplate, SQL and tests faster. They do not know your company's definition of revenue, which source lies, or what happens when the load is repeated. The part of the job that grows in value is specifying, verifying and owning. Data for AI systems also needs the same foundations: ownership, quality, permissions and lineage.
+
+**Frequency is a cost decision**
+
+```python
+def yearly(cost_per_run, runs_per_day):
+    return cost_per_run * runs_per_day * 365
+
+print(yearly(40, 24), yearly(40, 1))
+```
+
+**Output:** 350400 14600
+
 ## AWS and GCP
 
 | Responsibility | AWS | GCP |
@@ -132,6 +201,26 @@ Who uses the data and why? What are the source, volume, freshness, quality, priv
 **5. Tell me about a pipeline you built.**
 
 Cover the problem, architecture, your decisions, one failure, and the measurable result. Add your own example here.
+
+## Interview Answers in Depth
+
+**What does a data engineer do?**
+
+**Strong answer:** I make data usable for decisions and products. I bring it from operational systems, validate it, model it to match the business, and publish it with known freshness, quality and security. I also operate it: monitoring, recovery, cost and change. For example, in one project I would state the source, the users, the main failure I designed for, and the result for the business.
+
+**Follow-up: how is that different from an analytics engineer?** The analytics engineer focuses on business models and definitions inside the warehouse. The data engineer also covers ingestion, platform, reliability and large-scale processing. The roles overlap.
+
+**Trap:** answering with a list of tools.
+
+**A stakeholder asks for real-time dashboards. What do you do?**
+
+**Strong answer:** I ask what decision changes within minutes, who acts on it, and what a delay of one hour costs. I explain the price: more infrastructure, operation and complexity. I may propose a 15-minute batch first and measure use. If a person or system truly acts within seconds, I design streaming for that flow only.
+
+**Tell me about a time you found wrong data in production.**
+
+**Strong answer:** I structure it as situation, impact, investigation, fix and prevention. I say how many users were affected, how I told them, how I corrected history, and which check now prevents it. I use a true example and I say what I would do differently.
+
+**Trap:** blaming the source team and stopping there.
 
 ## Links
 

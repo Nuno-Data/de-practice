@@ -26,6 +26,98 @@ Choose a database from **queries, data, guarantees and operations**. A relationa
 1. What recovery, security and residency are needed?
 1. Can the team operate and pay for it?
 
+## Deep Dive
+
+**The answer is a short list of questions**
+
+Choosing well is not about knowing forty products. It is about asking what the data is, how it is read and written, what must never go wrong, how large it will be, who will operate it and what it costs. If you ask these aloud in an interview, you are already ahead of those who begin with a product name.
+
+**Requirements as numbers**
+
+- Reads and writes per second, average and peak
+- Latency at the 99th percentile
+- Size now and in three years
+- Largest item and largest query
+- Data loss and downtime allowed
+- Regions and legal restrictions
+- People who can operate it
+
+Without numbers, every database is suitable. 200 writes per second is nothing special. 200,000 is.
+
+**Access patterns first**
+
+Write the ten most important reads and writes in words. One order by ID. The last 20 orders of a customer. Revenue by day for five years. Products similar to this text. These four suggest, in order, any key access, an ordered index, a column store and a vector or text search. They may live in one relational database at small scale, or in four systems at large scale.
+
+**Start with a relational default**
+
+PostgreSQL and similar systems give transactions, constraints, joins, JSON, full text, geography and vectors. They are known by many people, and there is managed service everywhere. The right question is what makes a relational database insufficient here. Acceptable answers: sustained write rates beyond one machine, very large analytical scans, predictable single-digit millisecond access at massive scale, variable-depth graphs, or multi-region writes.
+
+**A decision table**
+
+| Main need | Candidate |
+|---|---|
+| Transactions with rules | PostgreSQL, MySQL, Aurora, Cloud SQL |
+| Global transactions | Spanner, distributed SQL |
+| Key lookup at any scale | DynamoDB, Bigtable, Redis as cache |
+| Flexible documents | MongoDB, Firestore, DocumentDB |
+| Analytics | BigQuery, Redshift, Snowflake, Databricks |
+| Local analytics | DuckDB |
+| Search | OpenSearch, Elasticsearch |
+| Relationships | Neo4j, Neptune |
+| Time series | InfluxDB, TimescaleDB |
+| Similar meaning | pgvector, dedicated vector stores |
+
+Use this to begin a discussion, not to end it.
+
+**Each additional database has a fixed cost**
+
+Backups, upgrades, monitoring, access control, on-call knowledge, integration and consistency between copies. Two systems that hold the same fact will disagree one day. Add a second when the first clearly cannot meet a requirement, and name one as the source of truth.
+
+**Think about what you cannot change**
+
+Easy to change: indexes, instance size, caches. Hard: the data model, partition key, consistency model, provider, and the number of applications that connect directly. Spend the time on the second list.
+
+**Test like a skeptic**
+
+Use your own data shape, skew and size. Include concurrent writes, failure of a node, backup restore, schema change and the worst query. Measure p99 and cost, not only averages. A benchmark by the vendor answers the vendor's question.
+
+**Cost models differ**
+
+Servers cost by hour, also when idle. Serverless costs by request or bytes: nearly free when small, surprising when a job scans everything each minute. 1,000 requests per second are 2.6 billion per month, so a price per million matters. Include network, backups, replicas and people.
+
+**Security and compliance**
+
+Encryption, network isolation, fine-grained permissions, audit, data location, retention and deletion may exclude candidates immediately. Ask early.
+
+**Writing the decision**
+
+One page: context, requirements, options considered, decision, consequences, and the signal that would make us reconsider. In an interview, finishing with the signal is powerful: if writes exceed 20,000 per second or a tenant grows beyond one machine, I would move this table to X.
+
+**Requests per month**
+
+```python
+per_month = 1000 * 86_400 * 30
+price_per_million = 1.0
+print(per_month, round(per_month / 1e6 * price_per_million))
+```
+
+**Output:** 2592000000 2592. At an illustrative 1 dollar per million requests, 1,000 per second cost 2,592 dollars per month.
+
+**A weighted comparison, with a veto**
+
+```python
+weights = {"fit": 5, "operate": 3, "cost": 2}
+options = {
+    "PostgreSQL": {"fit": 4, "operate": 5, "cost": 4, "meets_rpo": True},
+    "KV store": {"fit": 2, "operate": 4, "cost": 5, "meets_rpo": True},
+    "New engine": {"fit": 5, "operate": 5, "cost": 5, "meets_rpo": False},
+}
+scores = {n: sum(weights[k] * o[k] for k in weights) for n, o in options.items() if o["meets_rpo"]}
+print(scores, max(scores, key=scores.get))
+```
+
+**Output:** {'PostgreSQL': 43, 'KV store': 32} PostgreSQL. The engine with the best marks is excluded because it fails a must.
+
 ## AWS and GCP
 
 | Need | AWS | GCP |
@@ -103,6 +195,24 @@ It covers many needs well, with strong transactions and flexible querying.
 **3. When should you add another database?**
 
 When a measured need justifies the extra consistency and operating work.
+
+## Interview Answers in Depth
+
+**Which database would you use for an e-commerce company?**
+
+**Strong answer:** I ask about traffic, team and regions. A typical answer: a relational database for orders, payments and stock, because of transactions. A cache for sessions and hot products. A search engine for the catalog, fed by events. A warehouse for analytics through CDC. The relational database is the source of truth. At small scale I would start with it alone, plus a warehouse.
+
+**Follow-up: what about a flash sale?** The hot stock row becomes the bottleneck, so I use atomic conditional updates, reservations with expiry, queues and perhaps split stock counters.
+
+**Trap:** proposing five systems for a small shop.
+
+**PostgreSQL or DynamoDB?**
+
+**Strong answer:** PostgreSQL if I need joins, flexible queries, constraints and transactions over several entities. DynamoDB if access is by known keys, the scale or latency demands it, and the team accepts modeling by access pattern. I check item size, secondary indexes, transactions and cost for the real read and write mix.
+
+**How do you migrate to another database without downtime?**
+
+**Strong answer:** Schema and mapping first, then a snapshot plus CDC, dual reads or comparison in the background, gradual move of reads, a short pause or careful switch for writes, validation, and a way back by reverse replication for a time. I test with production volume.
 
 ## Links
 

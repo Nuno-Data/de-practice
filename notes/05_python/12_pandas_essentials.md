@@ -19,6 +19,68 @@ pandas provides **DataFrames** for analysis and moderate-sized transformations o
 - Set types when reading
 - pandas usually keeps the working data in memory
 
+## Deep Dive
+
+**Think in columns, not in rows**
+
+A DataFrame is a set of columns that share an index. Vectorized operations work on whole columns in compiled code. A loop over rows goes back to Python for each value, with lookups and object creation, and can be a hundred times slower. When you write iterrows or apply with axis=1, ask which column expression says the same: where, map, merge, groupby or string methods usually exist.
+
+**The index is a join key you did not ask for**
+
+Arithmetic between two Series aligns by index labels, not by position. If the labels differ, you get NaN and perhaps a longer result. After filtering, the index keeps gaps. After concat, labels may repeat, and selecting by label returns several rows. Reset the index when it has no meaning, and be explicit when it does. Many mysterious NaN values are alignment.
+
+**Views, copies and assignment**
+
+df[df.x > 0]["y"] = 1 may modify a temporary object. In pandas 3, copy-on-write makes the rule consistent: a derived object behaves as a copy, so chained assignment never changes the original. Always use df.loc[mask, "y"] = 1. Code that relied on views changes behavior when upgrading.
+
+**Missing values**
+
+NaN is a float, so an integer column with a missing value used to become float, and IDs became 1001.0. Nullable types and Arrow-backed types avoid this. NaN is not equal to itself. groupby drops null keys by default, so totals by group may not add up: use dropna=False. merge matches null keys to each other, unlike SQL, which can create surprising rows. That last difference is an excellent interview detail.
+
+**Types and memory**
+
+Reading without types lets pandas guess. Strings stored as Python objects use a lot of memory. Use string or Arrow types, category for repeated values, and smaller numbers where safe. A 2 GB CSV can need 10 GB as objects. Read only the columns you need.
+
+**Merge with a seatbelt**
+
+Use validate="many_to_one" so that pandas raises if the right key is not unique. Use indicator=True to see which rows matched. Check the row count before and after. Column suffixes show when both sides had the same name, which often means that you forgot a key.
+
+**groupby: agg, transform, apply**
+
+agg returns one row per group. transform returns a value for each original row, like a window function. filter keeps or drops entire groups. apply runs arbitrary Python per group and is the slowest. Prefer named aggregations for clear column names. Sorting of groups is on by default and costs time.
+
+**Dates**
+
+Parse once with a format. Use timezone-aware values and convert deliberately. resample needs a datetime index and creates empty periods, which helps find missing days. Comparing naive and aware datetimes raises an error, which is good.
+
+**Method chaining**
+
+assign, query, pipe and groupby in a chain read as a recipe and avoid half-modified intermediate frames. Use pipe to insert your own functions and checks. Very long chains are hard to debug, so break them at meaningful names.
+
+**Out of memory and out of place**
+
+pandas normally works on one core and in memory. Options are to reduce columns and types, process chunks, push work into SQL or DuckDB, or use Polars or Spark. A professional answer is knowing when to leave pandas, not forcing it.
+
+**Determinism and testing**
+
+sort_values is not stable by default for single keys with the default algorithm, so ties may change order. State kind="stable" or add a tie-breaker. Compare frames with the testing helpers, with explicit dtype and tolerance.
+
+**Three surprises in one example**
+
+```python
+import pandas as pd
+
+a, b = pd.Series([1, 2], index=[0, 1]), pd.Series([10, 20], index=[1, 2])
+print((a + b).isna().sum())
+left = pd.DataFrame({"k": [None, 1.0]})
+right = pd.DataFrame({"k": [None, 1.0], "v": ["n", "x"]})
+print(left.merge(right, on="k").shape[0])
+s = pd.DataFrame({"g": ["x", None], "t": [1, 2]})
+print(s.groupby("g")["t"].sum().sum(), s.groupby("g", dropna=False)["t"].sum().sum())
+```
+
+**Output:** 2 missing values from alignment, then 2 rows because null keys match, then 1 and 3 because groupby drops null groups
+
 ## AWS and GCP
 
 | Need | AWS | GCP |
@@ -146,6 +208,22 @@ loc selects by label. iloc selects by integer position.
 **3. When is pandas not suitable?**
 
 When data exceeds memory or needs distributed or incremental processing.
+
+## Interview Answers in Depth
+
+**Why is iterrows slow, and what do you use instead?**
+
+**Strong answer:** It creates a Series per row and runs Python for each. I use vectorized expressions, where or select for conditions, map for lookups, merge for joins and groupby for aggregation. If I truly need row logic, itertuples is faster than iterrows.
+
+**Trap:** replacing iterrows by apply(axis=1) and calling it vectorized.
+
+**How do you verify a merge?**
+
+**Strong answer:** validate for the expected cardinality, indicator for unmatched rows, row counts and totals before and after, key types and nulls. I remember that pandas matches null keys with each other, unlike SQL.
+
+**Your pandas job runs out of memory. Options?**
+
+**Strong answer:** Read fewer columns and better types, filter early, process in chunks with combinable aggregates, avoid copies, and then move the heavy part to DuckDB, Polars or a warehouse. More memory is acceptable if it is cheap and the data will not grow.
 
 ## Links
 

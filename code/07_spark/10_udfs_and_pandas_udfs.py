@@ -13,6 +13,22 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# The wall, visible in the plan
+import tempfile
+import pyarrow as pa
+import pyarrow.parquet as pq
+from pathlib import Path
+from pyspark.sql.types import BooleanType
+
+path = str(Path(tempfile.mkdtemp()) / "t.parquet")
+pq.write_table(pa.table({"id": list(range(100))}), path)
+big = F.udf(lambda x: x > 50, BooleanType())
+a = spark.read.parquet(path).where("id > 50")
+b = spark.read.parquet(path).where(big("id"))
+plan = lambda df: df._jdf.queryExecution().executedPlan().toString()
+print(a.count() == b.count(), "GreaterThan(id,50)" in plan(a), "GreaterThan(id,50)" in plan(b))
+# Output: True True False. Same answer, but only the built-in filter reaches the file reader.
+
 # Built-in expression
 df = spark.createDataFrame([(" Porto ",), (None,)], "city STRING")
 print([row["clean"] for row in df.select(F.upper(F.trim("city")).alias("clean")).collect()])

@@ -13,6 +13,15 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# See that both forms give the same plan
+df = spark.range(1000).withColumn("city", (F.col("id") % 3).cast("string"))
+df.createOrReplaceTempView("numbers")
+a = df.where("id > 10").groupBy("city").count()
+b = spark.sql("SELECT city, count(1) AS count FROM numbers WHERE id > 10 GROUP BY city")
+print(sorted(map(tuple, a.collect())) == sorted(map(tuple, b.collect())))
+print("HashAggregate" in a._jdf.queryExecution().executedPlan().toString(), "HashAggregate" in b._jdf.queryExecution().executedPlan().toString())
+# Output: True, then True True. Both use the same operators.
+
 # Query a temporary view
 orders = spark.createDataFrame([("Porto", 50), ("Porto", 30), ("Lisbon", 20)], ["city", "total"])
 orders.createOrReplaceTempView("orders")

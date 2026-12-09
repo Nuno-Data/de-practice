@@ -3,6 +3,16 @@
 Run these in order from this folder.
 
 ```powershell
+dbt build
+```
+
+```sql
+select orders, paid_eur, cancelled_eur from status_pivot;
+```
+
+Result: 3, 20.0 and 3.0
+
+```powershell
 dbt build --vars "row_limit: 5"
 ```
 

@@ -18,6 +18,92 @@
 - Set catchup explicitly because defaults and deployment settings can differ
 - A backfill can ask whether completed runs should be reprocessed
 
+## Deep Dive
+
+**Three words for repetition**
+
+A retry repeats an attempt that failed. Catchup creates the runs that time has passed over. A backfill processes history on purpose. They share one requirement: a run for an interval can be repeated without harm. If you build that first, all three become routine.
+
+**Which errors deserve a retry**
+
+Network problems, throttling, temporary unavailability and lost workers. Not wrong SQL, missing permission, or failed validation. A task that fails for a permanent reason with five retries and growing delays tells you about it an hour too late. Raise the specific exception that stops retries for permanent errors.
+
+**Growing delays with randomness**
+
+If 200 tasks fail at the same moment and all retry after 5 minutes, the source is overloaded again. Exponential growth with a maximum and jitter spreads them. Total retry time must fit the deadline: 5 retries at 10, 20, 40, 80 and 160 minutes take more than 5 hours.
+
+**Retries at several levels**
+
+A client that retries 3 times, in a task that retries 3 times, in a DAG someone restarts. The service sees many times more load than expected. Decide which level is responsible.
+
+**Timeout before retry**
+
+A task that hangs never fails, so it is never retried. execution_timeout converts hanging into failing. Choose by run-time distribution, for example twice the slowest normal run, and review when data grows.
+
+**The idempotent write**
+
+Replace the partition, merge by key, or write to a path from the run and publish atomically. An INSERT without protection doubles data after a retry that happened because the confirmation was lost. The worst case is a task that does two things: the first succeeded, the second failed, and the retry repeats both. Split it, or protect the first.
+
+**Catchup with care**
+
+A new DAG with a start date three years ago and catchup on creates over 1,000 runs. They may overload the source, delete recent partitions, or send 1,000 emails. Set it explicitly, and limit active runs. Some tasks, such as sending a message, should run only for the latest interval.
+
+**Planning a backfill**
+
+1. Why, which intervals, which outputs, who is affected?
+1. Is the source still available for that history, and was its schema different?
+1. Which code version? Today's logic or that of the time?
+1. How long and how expensive? Test on three intervals
+1. Write to a separate place, compare, then publish
+1. Limit parallelism and protect daily work
+1. Record progress, and tell users before and after
+
+That list is an excellent answer for the question how would you reprocess two years.
+
+**Arithmetic**
+
+730 days at 12 minutes each, four in parallel, take about 36.5 hours. With 8 in parallel 18, if the source allows it. Doing a month in one query may be far quicker than 30 daily ones, if your code accepts a range.
+
+**Order and dependence**
+
+If day N needs the result of day N-1, such as balances or slowly changing history, the backfill must be sequential. Design with independent intervals if possible. Where it is not, use depends_on_past and a checkpoint.
+
+**Downstream**
+
+Reprocessing a base table makes all derived ones wrong until they are rebuilt. Use lineage to find them, rebuild in order, and publish together or explain the mixture.
+
+**Reprocessing history with today's reference data**
+
+A backfill joining yesterday's orders to the current customer table rewrites the past. If the report should show what was known then, join historical versions.
+
+**A lost confirmation, twice**
+
+```python
+def run(write, attempts=2):
+    for attempt in range(attempts):
+        write()
+        if attempt:
+            return
+
+appended = []
+run(lambda: appended.extend([10, 20]))
+partition = {}
+run(lambda: partition.__setitem__("2026-01-01", [10, 20]))
+print(sum(appended), sum(partition["2026-01-01"]))
+```
+
+**Output:** 60 30. The append doubled the total, the partition replacement did not.
+
+**How long will it take?**
+
+```python
+runs, minutes = 730, 12
+print([round(runs * minutes / p / 60, 1) for p in (1, 4, 8)])
+print(sum(10 * 2 ** i for i in range(5)), "minutes of retry delays")
+```
+
+**Output:** [146.0, 36.5, 18.2], then 310 minutes of retry delays
+
 ## AWS and GCP
 
 | Need | AWS | GCP |
@@ -130,6 +216,24 @@ Use pools, limited runs, chunks and off-peak capacity.
 **3. What does retries=3 mean?**
 
 Up to three more attempts after the first failure.
+
+## Interview Answers in Depth
+
+**How would you reprocess two years of data?**
+
+**Strong answer:** I clarify the reason and scope, check source availability and old schemas, choose the code version, test on a few intervals, and estimate time and cost. I write to a separate table or snapshot, with limited parallelism in its own pool, compare totals with the current data, publish atomically, rebuild downstream in order and communicate. Progress is recorded, so it can continue after a failure.
+
+**Trap:** clearing 730 runs in the interface and hoping.
+
+**A retry created duplicates. How do you fix and prevent it?**
+
+**Strong answer:** I stop the pipeline, measure the affected intervals, rebuild from raw or deduplicate by key with verified totals, and tell users. To prevent it I use replace or merge by key, an operation ID, and a test that runs the task twice and interrupts between steps.
+
+**Which errors should not be retried?**
+
+**Strong answer:** Permanent ones: permission, syntax, contract violations, missing configuration. They need a human, so fail fast. For unknown outcomes after a timeout, I check the state before repeating.
+
+**Follow-up: and data quality failures?** Retrying helps only if the data was incomplete and may arrive. Otherwise stop and alert the owner.
 
 ## Links
 

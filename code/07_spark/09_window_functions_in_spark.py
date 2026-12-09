@@ -13,6 +13,15 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# Compare two ways to get the latest row
+df = spark.createDataFrame([(k, v, f"c{v}") for k in range(5) for v in range(4)], ["id", "version", "city"])
+w = Window.partitionBy("id").orderBy(F.desc("version"))
+by_window = df.withColumn("rn", F.row_number().over(w)).where("rn = 1").select("id", "city")
+by_agg = df.groupBy("id").agg(F.max_by("city", "version").alias("city"))
+print(by_window.exceptAll(by_agg).isEmpty() and by_agg.exceptAll(by_window).isEmpty())
+print("Window" in by_window._jdf.queryExecution().executedPlan().toString(), "Window" in by_agg._jdf.queryExecution().executedPlan().toString())
+# Output: True, then True False. The second gets the same answer without a window.
+
 # Rank rows
 scores = spark.createDataFrame([("Ana", 100), ("Rui", 100), ("Eva", 90)], ["name", "score"])
 ordered = Window.orderBy(F.desc("score"))

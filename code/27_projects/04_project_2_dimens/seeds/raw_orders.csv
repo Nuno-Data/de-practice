@@ -1,0 +1,5 @@
+id,customer_id,ordered_at,status,amount
+10,1,2026-12-01,paid,120.50
+11,2,2026-12-01,paid,80.00
+12,1,2026-12-02,cancelled,40.00
+13,3,2026-12-02,PAID,60.00

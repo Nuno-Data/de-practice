@@ -1,0 +1,8 @@
+version: 2
+seeds:
+  - name: codes
+    config:
+      column_types: {code: varchar}
+    columns:
+      - name: code
+        data_tests: [unique, not_null]

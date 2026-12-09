@@ -13,6 +13,15 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# Latest row without a window
+df = spark.createDataFrame([(1, 1, "Porto"), (1, 2, "Lisbon"), (2, 1, "Faro")], ["id", "version", "city"])
+latest = df.groupBy("id").agg(F.max(F.struct("version", "city")).alias("r")).select("id", "r.version", "r.city")
+print([tuple(row) for row in latest.orderBy("id").collect()])
+orders = spark.createDataFrame([(10, [5, 20, 30])], ["order_id", "amounts"])
+total = orders.select("order_id", F.aggregate(F.filter("amounts", lambda x: x > 10), F.lit(0).cast("long"), lambda a, x: a + x).alias("total"))
+print(tuple(total.first()))
+# Output: [(1, 2, 'Lisbon'), (2, 1, 'Faro')], then (10, 50) without any explode
+
 # Select and calculate
 df = spark.createDataFrame([(1, " porto ", 50), (2, "Lisbon", 20)], ["id", "city", "total"])
 clean = df.select(

@@ -18,6 +18,87 @@
 - Many real pipelines combine both, with light cleaning before load and business logic after
 - **Reverse ETL** sends modeled data back to business applications
 
+## Deep Dive
+
+**The letters describe where the work happens**
+
+In ETL a separate engine transforms the data before loading it. In ELT the data is loaded first and transformed inside the warehouse or lakehouse. The change was economic: cloud warehouses separated storage from compute, storage became cheap and compute elastic. Before, loading raw data into an expensive, fixed-size warehouse was wasteful, so it made sense to prepare it outside.
+
+**What ELT gives you**
+
+- The raw data stays available, so a wrong transformation can be corrected and rerun without the source
+- Transformations are SQL, readable by more people, versioned and tested
+- One engine scales the work, with less movement
+- New questions can be answered from history that nobody modeled at first
+
+The first one is the most important. In ETL, if you drop a column in the transformation, its history is gone.
+
+**What ELT takes from you**
+
+Raw personal data enters the warehouse, where more people have access. Costs move to warehouse compute, and become easy to increase by accident. Teams may create hundreds of models with unclear ownership. And raw data is often messy: if validation is skipped because it can be done later, it often never happens.
+
+**When ETL is right**
+
+Sensitive values must be removed or tokenized before they enter the platform. The data is binary or needs special code, such as images or device protocols. The volume should be reduced before transfer, for example at the edge. The target has no strong compute. Or the output feeds an operational system that expects a clean form.
+
+**Most real systems are EtLT**
+
+Extract, light transform, load, and transform again. The small t includes masking, type conversion, adding load metadata, splitting bad records and converting to Parquet. The large T contains business rules. Saying this in an interview is better than choosing a side.
+
+| Step | Belongs in the small t | Belongs in the large T |
+|---|---|---|
+| Remove a card number | Yes | No |
+| Add load time and source | Yes | No |
+| Convert CSV to Parquet | Yes | No |
+| Calculate revenue | No | Yes |
+| Join customers and orders | No | Yes |
+
+The test is simple: if a business person could change their mind about it, it belongs in the large T.
+
+**Layers give each transformation a place**
+
+Raw keeps what arrived. Staging gives each source clean types and names, one to one with the source table. Intermediate combines. Marts express business meaning for users. Each layer has one job, so when a number is wrong you can find the layer where it became wrong. Without layers you read a 900-line query.
+
+**The cost trap, in numbers**
+
+A model scans a 2 TB table every hour to rebuild a result where only 1 percent changed. With a price of 5 dollars per TB scanned, as an illustration, that is 10 dollars per run, 240 per day and 87,600 per year. An incremental model that scans 20 GB costs 876. ELT makes the expensive version a five-line query that works on the first day, so it needs monitoring and review.
+
+**Incremental is harder than it looks**
+
+Late rows, updates, deletes, changed logic and the first load all need an answer. A safe pattern is to reprocess a recent window, merge by a unique key and rebuild completely from time to time. If incremental and full results differ, the incremental logic is wrong. Test that they agree.
+
+**Zero-ETL and replication**
+
+Managed replication from a database to a warehouse reduces ingestion work. It does not remove modeling, quality, history, or the dependency on an operational schema. If analysts query the replicated application tables directly, every application change becomes a reporting incident. Put a staging layer between.
+
+**Full rebuild and incremental must agree**
+
+```sql
+CREATE TABLE src(id INT, day INT, total INT);
+INSERT INTO src VALUES (1, 1, 10), (2, 1, 20);
+CREATE TABLE mart(id INT PRIMARY KEY, day INT, total INT);
+INSERT INTO mart SELECT * FROM src;
+UPDATE src SET total = 25 WHERE id = 2;
+INSERT INTO src VALUES (3, 2, 30);
+INSERT INTO mart SELECT * FROM src WHERE day >= 2;
+SELECT (SELECT SUM(total) FROM src) AS full_total, (SELECT SUM(total) FROM mart) AS incremental_total;
+```
+
+**Result:** 65 and 60. The filter missed the late change to order 2.
+
+**The same load with a window and an upsert**
+
+```sql
+CREATE OR REPLACE TABLE src(id INT, day INT, total INT);
+INSERT INTO src VALUES (1, 1, 10), (2, 1, 25), (3, 2, 30);
+CREATE OR REPLACE TABLE mart(id INT PRIMARY KEY, day INT, total INT);
+INSERT INTO mart VALUES (1, 1, 10), (2, 1, 20);
+INSERT OR REPLACE INTO mart SELECT * FROM src WHERE day >= 1;
+SELECT SUM(total) AS incremental_total FROM mart;
+```
+
+**Result:** 65, equal to the full rebuild
+
 ## AWS and GCP
 
 | Pattern | AWS | GCP |
@@ -117,6 +198,24 @@ When data must be masked, reduced or validated before it reaches the target.
 **4. Where does dbt fit?**
 
 Mainly in the transform step of ELT.
+
+## Interview Answers in Depth
+
+**ETL or ELT: which do you prefer?**
+
+**Strong answer:** It depends on where compute, governance and change are best handled. With a cloud warehouse I usually do ELT, because raw history allows reprocessing and SQL models are testable. I still do light transformation before loading: masking sensitive fields, adding metadata and converting formats. I choose ETL if data must not enter in raw form or needs special processing.
+
+**Trap:** saying ETL is obsolete.
+
+**Why keep raw data?**
+
+**Strong answer:** To repair logic errors, answer new questions, audit, and avoid asking the source again. I keep it immutable, with origin and load time, restricted access and a retention rule. For personal data I balance this with deletion duties.
+
+**Your warehouse bill doubled. How do you investigate?**
+
+**Strong answer:** I attribute cost by query, model, user and schedule, and look for full rebuilds, missing partition filters, unused models, too frequent refreshes and idle compute. I fix the few largest first, then add budgets and review of query cost in CI.
+
+**Follow-up: what if every run is needed?** Make it incremental, pre-aggregate, or reduce the frequency with the user's agreement.
 
 ## Links
 

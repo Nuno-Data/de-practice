@@ -1,0 +1,25 @@
+version: 2
+models:
+  - name: inc
+    columns:
+      - name: id
+        data_tests:
+          - unique
+          - not_null:
+              config: {severity: warn, warn_if: ">10"}
+unit_tests:
+  - name: only_newer_versions
+    model: inc
+    overrides:
+      macros: {is_incremental: true}
+    given:
+      - input: ref('changes')
+        rows:
+          - {id: 1, version: 1}
+          - {id: 2, version: 5}
+      - input: this
+        rows:
+          - {id: 1, version: 3}
+    expect:
+      rows:
+        - {id: 2, version: 5}

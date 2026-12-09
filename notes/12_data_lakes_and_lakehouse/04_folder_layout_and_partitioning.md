@@ -17,6 +17,78 @@ Folder partitioning can let engines skip files, while open table formats may hid
 - **Hidden partitioning** derives partitions without requiring users to filter a partition column
 - Partition evolution lets a table change its specification
 
+## Deep Dive
+
+**What a folder does**
+
+With Hive-style paths such as order_date=2026-01-01, the engine reads the value from the path and ignores other folders. The column is usually not inside the file. This works with every engine and has three weaknesses: the user must filter that exact column, changing the layout means rewriting, and a metastore must know every folder.
+
+**The user problem**
+
+A table partitioned by order_date and containing ordered_at. A user filters ordered_at between two timestamps, which is natural. No pruning happens, since the engine does not know that order_date comes from ordered_at. Iceberg hidden partitioning stores the relation (day of ordered_at), so a filter on ordered_at prunes. This is the single best example to explain hidden partitioning.
+
+**Size decides**
+
+Target files of about 128 to 512 MB and partitions with at least one of them, better several. With 20 GB per day, daily partitions hold about 80 files of 256 MB, good. Add 50 countries and 24 hours and each folder has 17 MB. With 500 MB per day, use months. Calculate before choosing.
+
+**Too many partitions**
+
+A million partitions means a million entries in a metastore, long planning, many tiny files and slow repairs. Each writing task may open one file per partition: 200 tasks x 365 days = 73,000 files in one backfill. Repartition by the partition column before writing so that each partition is written by few tasks.
+
+**High-cardinality filters**
+
+For customer_id do not create folders. Use bucketing (a hash into a fixed number), sorting within files so min and max skip, Z-order or clustering for several columns, or a bloom filter for exact lookups. Partition for time and lifecycle, sort for the rest.
+
+**Z-order in plain words**
+
+Sorting by (a, b) makes a perfect and b useless alone. Z-order mixes the bits of both, so nearby values of each stay reasonably together, and both filters skip a part. Neither is perfect. Use it for two to four columns often filtered independently. Delta liquid clustering goes further: clustering keys can be changed without rewriting everything.
+
+**Writing safely**
+
+Overwriting a Hive partition of plain files is delete plus write, and a reader can see nothing in between. Dynamic partition overwrite in Spark replaces only partitions in the output, while static mode removes everything else, a well-known accident. With table formats a replacement is one commit.
+
+**Skewed partitions**
+
+If one country is 70 percent, partitions by country are uneven, and a task processing it runs long. Combine a time partition with sort, or bucket inside the large partition.
+
+**Partition values that bite**
+
+Null becomes a special default folder. Time zones make an event belong to another day: define UTC or business time once. Types inferred from paths can be wrong, so 007 becomes 7. Names with special characters are encoded. Declare the type.
+
+**Changing a layout**
+
+With plain files: write new, validate, switch, keep the old. With Iceberg partition evolution new data uses the new spec and old data keeps the old, and planning handles both. It does not rewrite history by itself, so old periods remain slow until you rewrite.
+
+**How many files will a backfill make?**
+
+```python
+tasks, days, daily_gb = 200, 365, 2
+without = tasks * days
+file_mb = daily_gb * 1024 / tasks
+print(without, round(file_mb, 1), days * 8, daily_gb * 1024 / 8)
+```
+
+**Output:** 73000 10.2 2920 256.0. Without repartitioning there are 73,000 files of about 10 MB. With 8 files per day there are 2,920 of 256 MB.
+
+**Hidden partitioning (simulation): filter on the timestamp**
+
+```python
+from datetime import datetime
+
+files = {}
+for id_, day in [(1, 1), (2, 2), (3, 3)]:
+    ordered_at = datetime(2026, 1, day, 10)
+    files.setdefault(ordered_at.date(), []).append((id_, ordered_at))
+
+def scan(since):
+    read = [rows for day, rows in files.items() if day >= since.date()]
+    return len(read), [id_ for rows in read for id_, at in rows if at >= since]
+
+print(len(files), scan(datetime(2026, 1, 3)))
+```
+
+**Output:** 3 (1, [3]). Three files exist and one is read. The table knows that the partition is the day of ordered_at, so the query filters only the timestamp. This is a model of what Iceberg does.
+
 ## AWS and GCP
 
 | Need | AWS | GCP |
@@ -106,6 +178,24 @@ Use common filters, balanced data, useful file sizes and lifecycle.
 **3. What is partition evolution?**
 
 Changing future partitioning while table metadata preserves older layouts.
+
+## Interview Answers in Depth
+
+**How do you choose partitions in a lake?**
+
+**Strong answer:** From common filters, lifecycle and data size. Usually time, at the unit giving partitions with several good files. High-cardinality columns are handled by sorting or clustering. I check planning time, scanned files and file sizes after real use.
+
+**Follow-up: what is hidden partitioning?** The format stores how partitions derive from a column, so users filter the natural column and layout can evolve.
+
+**Dynamic or static partition overwrite?**
+
+**Strong answer:** Static mode replaces everything covered by the statement and may remove partitions not in my output. Dynamic replaces only those produced. I prefer an explicit condition in a table format, since it is atomic and visible.
+
+**Trap:** running a one-day backfill in static mode.
+
+**Partition by customer?**
+
+**Strong answer:** No, unless there are few large customers with isolation needs. Otherwise bucket or cluster.
 
 ## Links
 

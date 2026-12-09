@@ -1,8 +1,11 @@
-# Choosing a Warehouse: BigQuery, Redshift, Snowflake, Synapse and Fabric: Python: compare pricing assumptions
+# Choosing a Warehouse: BigQuery, Redshift, Snowflake, Synapse and Fabric: Python: compare with weighted criteria
 
-scans = [(100, 0.2), (20, 2)]
-tebibytes = sum(queries * size for queries, size in scans)
-on_demand, reserved = tebibytes * 6, 350
-print(tebibytes, on_demand, "reserved" if reserved < on_demand else "on demand")
+weights = {"skill": 5, "integration": 4, "low_operations": 3}
+scores = {
+    "warehouse A": {"skill": 5, "integration": 3, "low_operations": 4},
+    "warehouse B": {"skill": 2, "integration": 5, "low_operations": 5},
+}
+for name, values in scores.items():
+    print(name, sum(weights[key] * values[key] for key in weights))
 
-# Output: 60.0 360.0 reserved with illustrative prices
+# Output: A scores 49 and B scores 45.

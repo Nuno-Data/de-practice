@@ -17,6 +17,69 @@ An idempotent operation has the **same final effect when repeated**. This makes 
 - Deterministic input and code also matter
 - External emails, payments or API writes need their own idempotency strategy
 
+## Deep Dive
+
+**The definition that matters in practice**
+
+An operation is idempotent if doing it again leaves the same final state. Setting the thermostat to 20 degrees is idempotent. Turning it up by 2 is not. Pipelines should set, not add. Almost every technique in this field is a way to turn add into set.
+
+**Why you cannot avoid repetition**
+
+A client sends a request and gets no answer. Did it happen? There is no way to know from the silence alone. The request may be lost, or the answer may be. So any reliable system must retry, and any system that retries must expect repetition. Exactly-once delivery over an unreliable network cannot be guaranteed. Exactly-once effect can be achieved by combining retries with idempotency.
+
+**Four ways to turn add into set**
+
+| Technique | Key question |
+|---|---|
+| Upsert by natural key | What identifies this fact? |
+| Replace a partition | What unit do I own completely? |
+| Record of processed IDs | Can I commit it with the effect? |
+| Conditional write | What state do I expect before? |
+
+**The deduplication ledger and its trap**
+
+Insert the event ID into a table of processed events. If it already exists, skip. The trap is the gap between recording and effect. Record first, then crash: the effect is lost, and the retry skips it. Effect first, then crash: the effect happens twice. Only committing both in one transaction removes the gap. If the effect is in another system, you need that system's support, such as an idempotency key, or a design in which repeating is harmless.
+
+**External effects**
+
+An email, a payment or a shipment cannot be rolled back. Use an outbox: in one transaction, write the business change and a message to send. A separate process sends messages and marks them. If it crashes after sending but before marking, the message is sent again, so the receiver should deduplicate by message ID. You move the uncertainty to a place where it can be handled.
+
+**Determinism**
+
+Idempotency assumes that the same input gives the same output. Hidden inputs break it: the current time, random numbers, a reference table that has changed, an unordered LIMIT, a model that was retrained. Pass the run's logical date as a parameter, fix seeds, order fully, and record versions of reference data. Then a rerun for January uses January's rules, if that is what you want.
+
+**Reprocessing has two meanings**
+
+Repair: the code was wrong, and we want the correct result for the past. Reproduce: an auditor wants exactly what we reported. They need different things. Repair uses new code on old data. Reproduction needs old code, old data and old reference values. Decide which one you support, and keep versions accordingly.
+
+**Deduplication windows**
+
+Keeping every event ID for ever is expensive. Keep them for a window longer than the longest possible redelivery, and rely on another guard beyond it, such as a unique key in the target. State the window, because an event replayed from an archive may be older.
+
+**Concurrency**
+
+Two runs of the same job at the same time can both see that nothing is done. Use a unique constraint, a lock with expiry, or limit the orchestrator to one active run. And beware of a zombie: a job that was declared dead but still runs, and writes late. Fencing, such as a run number that the target checks, prevents an old run from overwriting a newer one.
+
+**Test it, do not claim it**
+
+Run the job twice with the same input and compare counts, totals and hashes. Kill it in the middle and run again. Run two copies at once. Deliver input in a different order. These four tests find most violations.
+
+**Fencing an old run**
+
+```python
+target = {"value": None, "run": 0}
+
+def write(run, value):
+    if run < target["run"]:
+        return "rejected"
+    target.update(value=value, run=run)
+    return "written"
+
+print(write(2, "new"), write(1, "late result of old run"), target["value"])
+```
+
+**Output:** written rejected new
+
 ## AWS and GCP
 
 | Need | AWS | GCP |
@@ -117,6 +180,24 @@ Use stable unique keys or replace a defined batch.
 **3. Why is an uncertain timeout difficult?**
 
 The operation may have succeeded even though the response was lost.
+
+## Interview Answers in Depth
+
+**What is idempotency and how do you achieve it?**
+
+**Strong answer:** Repeating the operation leaves the same final state. I achieve it by writing state rather than increments: upsert by key, replace a partition, or record the event ID in the same transaction as its effect. I make inputs deterministic, prevent concurrent runs, and test by running twice and by killing it midway.
+
+**Follow-up: what about sending emails?** Outbox plus a message ID that the sender or receiver uses to deduplicate.
+
+**Trap:** checking whether it exists before inserting, without a constraint. Two runs can pass the check together.
+
+**Is exactly-once possible?**
+
+**Strong answer:** Exactly-once delivery is not possible in general over an unreliable network. Exactly-once effect is possible within a boundary, by combining at-least-once delivery with idempotent or transactional processing. I always state the boundary.
+
+**You found a bug in a calculation used for six months. What do you do?**
+
+**Strong answer:** I measure the impact and who used it, agree whether to restate history, fix and test, rebuild into a shadow table from raw data, compare and explain the differences, publish atomically, notify users, and keep the old version for audit. Then I add the test that would have found it.
 
 ## Links
 

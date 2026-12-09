@@ -13,6 +13,23 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# Repeated execution made visible
+counter = spark.sparkContext.accumulator(0)
+def tracked(value):
+    counter.add(1)
+    return value
+
+data = spark.sparkContext.parallelize(range(10), 2).map(tracked)
+data.count()
+data.sum()
+print(counter.value)
+cached = spark.sparkContext.parallelize(range(10), 2).map(tracked).cache()
+cached.count()
+cached.sum()
+print(counter.value - 20)
+cached.unpersist()
+# Output: 20 calls without caching, for two actions. Then 10 with caching.
+
 # Build, then run
 df = spark.range(10)
 even = df.where(F.col("id") % 2 == 0).select((F.col("id") * 10).alias("value"))

@@ -13,6 +13,16 @@ spark = (
 spark.sparkContext.setLogLevel("ERROR")
 
 
+# Catch an accidental multiplication in a test
+def enrich(orders, customers):
+    return orders.join(customers, "customer_id", "left")
+
+orders = spark.createDataFrame([(1, 7), (2, 8)], ["order_id", "customer_id"])
+good = spark.createDataFrame([(7, "Ana"), (8, "Rui")], ["customer_id", "name"])
+bad = good.union(spark.createDataFrame([(7, "Ana B")], ["customer_id", "name"]))
+print(enrich(orders, good).count() == orders.count(), enrich(orders, bad).count() == orders.count())
+# Output: True False. A row-count check finds the duplicate customer.
+
 # Test a pure DataFrame transformation
 def assert_same(left, right):
     assert left.dtypes == right.dtypes
